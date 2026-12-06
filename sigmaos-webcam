@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+# sigmaos-webcam — webcam discovery, info, and capture test for SigmaOS.
+# V4L2 device enumeration via /sys and v4l2-ctl, optional snapshot capture
+# with fswebcam. Inspired by Cheese/guvcview device handling and
+# Debian's v4l-utils tools.
+#
+# Commands:
+#   sigmaos-webcam list      List V4L2 video capture devices
+#   sigmaos-webcam info DEV  Show capabilities/resolution of /dev/videoN
+#   sigmaos-webcam test DEV  Capture one frame (needs fswebcam)
+#   sigmaos-webcam snap OUT  Capture a snapshot to OUT (default: ~/webcam.jpg)
+#   -h, --help               Show this help
+#
+# Exit code: 0 ok, 1 usage error, 2 no devices/tools.
+
+set -u
+PROG="sigmaos-webcam"
+V4L2CTL="${SIGMAOS_WEBCAM_V4L2CTL:-v4l2-ctl}"
+FSWEBCAM="${SIGMAOS_WEBCAM_FSWEBCAM:-fswebcam}"
+
+usage() {
+    cat <<EOF
+Usage: $PROG <command> [args]
+
+  list            List /dev/video* capture devices
+  info DEV        Show formats/capabilities for /dev/videoN
+  test DEV        Capture one test frame (prints path)
+  snap [OUT.jpg]  Snapshot from first camera (default: ~/webcam-<ts>.jpg)
+  -h, --help      Show this help
+
+Env overrides: SIGMAOS_WEBCAM_V4L2CTL, SIGMAOS_WEBCAM_FSWEBCAM
+EOF
+}
+
+video_nodes() { # capture-capable /dev/videoN nodes
+    for n in /sys/class/video4linux/video*; do
+        [[ -e "$n" ]] || continue
+        # Only nodes with a 'video4linux' capture capability and no
+        # metadata/decoder role.
+        local name caps
+        name=$(basename "$n")
+        caps=$(cat "$n/name" 2>/dev/null || echo "")
+        # Skip non-camera helpers when a real camera node exists; we can't
+        # read caps without v4l2-ctl, so list all and let info() qualify.
+        echo "/dev/$name|$caps"
+    done
+}
+
+first_camera() {
+    command -v "$V4L2CTL" >/dev/null 2>&1 || { ls /dev/video* 2>/dev/null | head -1; return; }
+    # Prefer a node that reports capture capability.
+    local node
+    while IFS='|' read -r node caps; do
+        if "$V4L2CTL" -d "$node" --all 2>/dev/null | grep -q 'Video Capture'; then
+            echo "$node"; return
+        fi
+    done < <(video_nodes)
+    ls /dev/video* 2>/dev/null | head -1
+}
+
+cmd_list() {
+    local found=0
+    while IFS='|' read -r node caps; do
+        found=1
+        printf '%-14s %s\n' "$node" "$caps"
+    done < <(video_nodes)
+    if [[ $found -eq 0 ]]; then
+        # fallback: plain device nodes
+        for n in /dev/video*; do [[ -e "$n" ]] && { echo "$n"; found=1; }; done
+    fi
+    [[ $found -eq 0 ]] && { echo "No V4L2 video devices found." >&2; return 2; }
+    if command -v "$V4L2CTL" >/dev/null 2>&1; then
+        echo
+        echo "== Capture-capable =="
+        local node
+        while IFS='|' read -r node caps; do
+            "$V4L2CTL" -d "$node" --all 2>/dev/null | grep -q 'Video Capture' \
+                && echo "  $node ($caps)"
+        done < <(video_nodes)
+    fi
+}
+
+cmd_info() {
+    local dev="${1:-}"
+    [[ -z "$dev" ]] && { echo "Usage: $PROG info /dev/videoN" >&2; return 1; }
+    [[ -e "$dev" ]] || { echo "$PROG: no such device: $dev" >&2; return 1; }
+    if command -v "$V4L2CTL" >/dev/null 2>&1; then
+        "$V4L2CTL" -d "$dev" --all 2>/dev/null | grep -E 'Driver name|Card type|Bus info|Capabilities|Format Video Capture|Size of preview|Frame interval' | head -15
+    else
+        echo "v4l2-ctl not installed — showing sysfs info only"
+        cat "/sys/class/video4linux/$(basename "$dev")/name" 2>/dev/null
+    fi
+}
+
+cmd_capture() { # $1=dev $2=out
+    local dev="${1:-}" out="${2:-}"
+    [[ -z "$dev" ]] && { echo "Usage: $PROG test /dev/videoN" >&2; return 1; }
+    command -v "$FSWEBCAM" >/dev/null 2>&1 || {
+        echo "$PROG: fswebcam not installed (pacman -S fswebcam)" >&2; return 2; }
+    [[ -z "$out" ]] && out="$HOME/webcam-$(date +%Y%m%d-%H%M%S).jpg"
+    echo "Capturing $dev -> $out"
+    "$FSWEBCAM" -d "$dev" -q 85 --no-banner "$out" && echo "Saved $out"
+}
+
+case "${1:-list}" in
+    list|"")  cmd_list ;;
+    info)     shift; cmd_info "$@" ;;
+    test|snap)
+        shift
+        dev="${1:-}"
+        if [[ "$1" == /dev/* ]]; then dev="$1"; shift; fi
+        [[ -z "$dev" ]] && dev=$(first_camera)
+        [[ -z "$dev" || ! -e "$dev" ]] && { echo "$PROG: no camera found" >&2; return 2; }
+        out="${1:-}"
+        cmd_capture "$dev" "$out" ;;
+    -h|--help|help) usage; exit 0 ;;
+    *) echo "$PROG: unknown command: $1" >&2; usage >&2; exit 1 ;;
+esac
