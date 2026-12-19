@@ -1,6 +1,6 @@
 ---
 name: sigmaos-webcam-maintenance
-description: Maintain SigmaOS-webcam (sigmaos): Webcam management — V4L2 device discovery, capability info, snapshot capture via fswebcam.
+description: "Maintain SigmaOS-webcam (sigmaos): Webcam management — V4L2 device discovery, capability info, snapshot capture via fswebcam."
 ---
 
 # SigmaOS-webcam Maintenance & Parity Skill
