@@ -8,7 +8,7 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 
 - **Component:** SigmaOS-webcam
 - **Description:** Webcam management — V4L2 device discovery, capability info, snapshot capture via fswebcam.
-- **Implementation:** Shell tool(s): sigmaos-webcam
+- **Implementation:** shell tool(s): `sigmaos-webcam`
 - **Language:** shell · **Maturity:** Stable
 - **Tests:** `tests/` present · **CI workflows:** 1
 - **Last commit:** docs: sync AGENTS.md skills and add missing wiki Home.md (2026-12-20)
