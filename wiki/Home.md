@@ -4,7 +4,7 @@ Webcam management — V4L2 device discovery, capability info, snapshot capture v
 
 ## Overview
 
-`SigmaOS-webcam` is a SigmaOS component repository. It follows the fleet-wide
+`SigmaOS-webcam` — Webcam management — V4L2 device discovery, capability info, snapshot capture via fswebcam. It follows the fleet-wide
 engineering principles: single responsibility, fail-fast errors, secure
 defaults, AAA-tested code, and SigmaOS identity only.
 
