@@ -1,6 +1,7 @@
 # Changelog
 
-## [0.1.0] - 2026-12-06
+## Unreleased
 
 ### Added
-- Initial SigmaOS webcam component
+
+- initial webcam component (2026-12-06, `c98e9f7`)
