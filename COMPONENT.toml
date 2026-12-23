@@ -8,6 +8,7 @@ kind = "system_tool"
 version = "0.1.0"
 format = "bash"
 id = "sigmaos-webcam"
+language = "shell"
 license = "GPL-3.0-or-later"
 description = "Webcam management — V4L2 device discovery, capability info, snapshot capture via fswebcam."
 
